@@ -1,0 +1,54 @@
+#cloud-config
+autoinstall:
+  version: 1
+  apt:
+    geoip: true
+    primary:
+    - arches: [amd64, i386]
+      uri: http://at.archive.ubuntu.com/ubuntu
+    - arches: [default]
+      uri: http://ports.ubuntu.com/ubuntu-ports
+  # proxy to apt-cacher-ng breaks wget in late-commands
+  #proxy:
+  #  http://apca01:3142
+  ssh:
+    allow-pw: true
+    install-server: true
+  keyboard:
+    layout: at
+    variant: nodeadkeys
+  locale:
+    de_AT
+  identity:
+    hostname: localhost
+    username: 
+    realname: 
+    password: 
+  storage:
+    config:
+  ### disk start ###
+  ### Partition table
+    - { ptable: gpt, wipe: superblock, preserve: false, name: '', grub_device: false, type: disk, id: disk0 }
+  ### EFI boot partition
+    - { device: disk0, size: 512MB, wipe: superblock, flag: boot, number: 1, preserve: false, grub_device: true, type: partition, id: efi_partition }
+    - { fstype: fat32, volume: efi_partition, preserve: false, type: format, id: format-efi }
+  ### ROOT partition ###
+    - { device: disk0, size: 40GB, wipe: superblock, flag: '', number: 2, preserve: false, grub_device: false, type: partition, id: root_partition }
+    - { fstype: ext4, volume: root_partition, preserve: false, type: format, id: format-root }
+  ### OPT partition ###
+    - { device: disk0, size: -1, wipe: superblock, flag: '', number: 3, preserve: false, grub_device: false, type: partition, id: opt_partition }
+    - { fstype: ext4, volume: opt_partition, preserve: false, type: format, id: format-opt }
+  ### Mount points ###
+    - { path: /, device: format-root, type: mount, id: mount-root }
+    - { path: /boot/efi, device: format-efi, type: mount, id: mount-boot-efi }
+    - { path: /opt, device: format-opt, type: mount, id: mount-opt }
+  ### disk end ####
+  packages:
+    - nfs-common
+  late-commands:
+    - wget http://tftp01/ubuntu-server-installer/laus-client-files/laus-setup -P /target/etc/default
+    - wget http://tftp01/ubuntu-server-installer/laus-client-files/laus-client.sh -P /target/usr/local/sbin
+    - wget http://tftp01/ubuntu-server-installer/laus-client-files/laus.service -P /target/lib/systemd/system
+    - chmod 755 /target/usr/local/sbin/laus-client.sh
+    - chroot /target /bin/ln -s /lib/systemd/system/laus.service /etc/systemd/system/multi-user.target.wants/laus.service
+
